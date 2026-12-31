@@ -1,7 +1,7 @@
 .PHONY: setup db pipeline api dashboard test lint format clean
 
 setup:  ## Install the locked dependencies
-	uv sync
+	uv sync --extra extract
 
 db:  ## Start PostgreSQL and wait until it accepts connections
 	docker compose up --detach --wait postgres
