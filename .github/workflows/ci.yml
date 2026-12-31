@@ -39,4 +39,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose run --build pipeline
+      - name: Build, run the pipeline, and start the API and dashboard
+        run: docker compose up --build --detach
+      - name: Both services answer from the built warehouse
+        run: |
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8501/_stcore/health
+      - if: failure()
+        run: docker compose logs

@@ -15,9 +15,10 @@ services:
       timeout: 3s
       retries: 30
 
-  pipeline:
+  pipeline: &app
     build: .
-    environment:
+    image: medwarehouse
+    environment: 
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-medwarehouse}
@@ -26,6 +27,20 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["medwarehouse", "api", "--host", "0.0.0.0"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: &after-pipeline
+      pipeline:
+        condition: service_completed_successfully
+
+  dashboard:
+    <<: *app
+    command: ["medwarehouse", "dashboard", "--host", "0.0.0.0"]
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on: *after-pipeline
 
 volumes:
   postgres-data:
