@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: int_pharmacy_offers
+    description: Product name and price parsed from each pharmacy post that states a price.
+    columns:
+      - name: post_key
+        data_tests: [unique, not_null]
+      - name: price_etb
+        data_tests:
+          - in_range:
+              arguments: {min_value: 50, max_value: 50000}
+          - mostly_not_null:
+              arguments: {at_least: 0.95}
+
+unit_tests:
+  - name: parses_price_and_product_name
+    model: int_pharmacy_offers
+    given:
+      - input: ref('channels')
+        rows:
+          - {channel_name: shop, category: pharmacy}
+          - {channel_name: news, category: health_media}
+      - input: ref('product_spelling')
+        rows:
+          - {written: UPTAMIL, corrected: APTAMIL}
+      - input: ref('stg_telegram__posts')
+        rows:
+          - {post_key: simple, channel_name: shop, message: "Ensure 850 GM \nPrice 3,200 birr \nTelegram https://t.me/x\nDelivery fee 50 birr"}
+          - {post_key: hyphen, channel_name: shop, message: "S-26  NO. 1  900 GM\nPrice 1500"}
+          - {post_key: reordered, channel_name: shop, message: "S 26 900GM NO.1\nprice: 1600 birr"}
+          - {post_key: spelling, channel_name: shop, message: "Uptamil 800gm\nPrice 2000 birr"}
+          - {post_key: two_sizes, channel_name: shop, message: "Eco gel\nPrice small 400 big 1300 birr"}
+          - {post_key: fee_only, channel_name: shop, message: "Mielle\nPrice \nTelegram https://t.me/x\nDelivery fee 50 birr"}
+          - {post_key: no_name, channel_name: shop, message: "Price 700 birr"}
+          - {post_key: size_only, channel_name: shop, message: "975 ML\nPrice 900 birr"}
+          - {post_key: not_a_shop, channel_name: news, message: "Oil price 80"}
+          - {post_key: photo_only, channel_name: shop, message: null}
+    expect:
+      rows:
+        - {post_key: simple, product_name: ENSURE 850GM, price_etb: 3200}
+        - {post_key: hyphen, product_name: S 26 NO.1 900GM, price_etb: 1500}
+        - {post_key: reordered, product_name: S 26 900GM NO.1, price_etb: 1600}
+        - {post_key: spelling, product_name: APTAMIL 800GM, price_etb: 2000}
+        - {post_key: two_sizes, product_name: ECO GEL, price_etb: null}
+        - {post_key: fee_only, product_name: MIELLE, price_etb: null}
+        - {post_key: no_name, product_name: null, price_etb: 700}
+        - {post_key: size_only, product_name: null, price_etb: 900}
