@@ -130,3 +130,25 @@ def load_file(
         cursor.execute("drop table incoming")
     logger.info("%s: loaded %d, rejected %d", path.name, len(result.valid), len(result.rejected))
     return LoadResult(path.name, read, len(result.valid), len(result.rejected))
+
+
+def load_detections(connection: psycopg.Connection[Any], path: Path) -> int:
+    """Replace the detections with the contents of the file. Without a file the table is empty."""
+    rows: list[tuple[Any, ...]] = []
+    if path.exists():
+        rows = _to_python(pd.read_csv(path))
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute(
+            "create table if not exists raw.photo_detections ("
+            " channel_name text not null, msg_id bigint not null, object_class text,"
+            " confidence real check (confidence between 0 and 1), model text not null)"
+        )
+        cursor.execute("truncate raw.photo_detections")
+        with cursor.copy(
+            "copy raw.photo_detections (channel_name, msg_id, object_class, confidence, model)"
+            " from stdin"
+        ) as copy:
+            for row in rows:
+                copy.write_row(row)
+    logger.info("Loaded %d photo detections", len(rows))
+    return len(rows)

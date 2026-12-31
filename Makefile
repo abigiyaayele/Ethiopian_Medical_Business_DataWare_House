@@ -1,4 +1,4 @@
-.PHONY: setup db pipeline test lint format clean
+.PHONY: setup db pipeline api dashboard test lint format clean
 
 setup:  ## Install the locked dependencies
 	uv sync
@@ -8,6 +8,12 @@ db:  ## Start PostgreSQL and wait until it accepts connections
 
 pipeline: db  ## Load, transform and report
 	uv run medwarehouse run
+
+api:  ## http://localhost:8000/docs
+	uv run medwarehouse api
+
+dashboard:  ## http://localhost:8501
+	uv run medwarehouse dashboard
 
 test: db  ## Run every test, including the end-to-end run in a throwaway database
 	uv run pytest --cov=medwarehouse --cov-report=term-missing

@@ -56,3 +56,17 @@ Views are totals on the day of extraction, so older posts had longer to collect 
 has no subscriber counts. Median views therefore describe each channel and do not rank them.
 
 ![Posts per month in each channel](figures/channel_activity.png)
+
+## Can object detection read the product photos?
+
+Not well enough. YOLOv8s scanned 99 pharmacy photos. On the 71 distinct
+images, its bottle detections were compared with labels made by eye (one annotator, no second
+check):
+
+- **Precision:** 94%. When it reports a bottle, there almost always is one.
+- **Recall:** 50%. It misses about half of the bottles and jars.
+
+The model was trained on everyday objects, so it has no class for a tin, a carton or a medicine,
+and it calls some packs a suitcase or a parking meter. The post text identifies the product better.
+Detections are stored for exploration and no other finding uses them. A useful model would need
+labelled product photos or text recognition on the packs.

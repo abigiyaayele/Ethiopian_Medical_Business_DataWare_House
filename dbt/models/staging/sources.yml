@@ -11,3 +11,10 @@ sources:
             data_tests: [not_null]
           - name: posted_at
             data_tests: [not_null]
+      - name: photo_detections
+        description: >
+          One row per object found in a photo by `medwarehouse detect`. A photo in which nothing
+          was found has one row without a class.
+        columns:
+          - name: msg_id
+            data_tests: [not_null]

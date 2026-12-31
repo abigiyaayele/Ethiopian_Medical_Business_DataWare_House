@@ -1,13 +1,17 @@
 """Command line entry point: `medwarehouse run` executes the whole pipeline."""
 
 import logging
+import subprocess
+import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 import psycopg
 import typer
 
+from medwarehouse import detect as detection
 from medwarehouse import extract as extraction
 from medwarehouse import load as loading
 from medwarehouse import report as reporting
@@ -42,6 +46,21 @@ def extract(
 
 
 @app.command()
+def detect(
+    weights: Annotated[Path, typer.Option(help="YOLO weights")] = Path("yolov8s.pt"),
+) -> None:
+    """Find objects in data/raw/photos. Needs the `vision` extra; the result is committed."""
+    settings = get_settings()
+    try:
+        found = detection.detect(settings.photos_dir, weights)
+    except RuntimeError as error:
+        logger.error("%s", error)
+        raise typer.Exit(1) from error
+    found.to_csv(settings.detections_file, index=False, lineterminator="\n")
+    typer.echo(f"Wrote {settings.detections_file}")
+
+
+@app.command()
 def load() -> None:
     """Validate the files in data/raw/posts and data/landing and load them into PostgreSQL."""
     settings = get_settings()
@@ -56,6 +75,7 @@ def load() -> None:
                 loading.load_file(connection, path, max_reject_rate=settings.max_reject_rate)
                 for path in files
             ]
+            loading.load_detections(connection, settings.detections_file)
     except (ContractError, psycopg.OperationalError) as error:
         logger.error("%s", error)
         raise typer.Exit(1) from error
@@ -76,6 +96,23 @@ def transform() -> None:
 def report() -> None:
     """Write reports/findings.md and its figures from the marts."""
     typer.echo(f"Wrote {reporting.write(get_settings())}")
+
+
+@app.command()
+def api(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Serve the API. Interactive documentation is at /docs."""
+    import uvicorn  # noqa: PLC0415  (keeps the other commands fast)
+
+    uvicorn.run("medwarehouse.api:app", host=host, port=port)
+
+
+@app.command()
+def dashboard(host: str = "127.0.0.1", port: int = 8501) -> None:
+    """Open the Streamlit dashboard."""
+    script = Path(__file__).with_name("dashboard.py")
+    options = ["--server.address", host, "--server.port", str(port), "--server.headless", "true"]
+    options += ["--browser.gatherUsageStats", "false"]
+    subprocess.run([sys.executable, "-m", "streamlit", "run", str(script), *options], check=True)
 
 
 @app.command()

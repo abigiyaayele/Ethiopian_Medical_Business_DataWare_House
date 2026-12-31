@@ -12,6 +12,7 @@ from matplotlib.ticker import StrMethodFormatter
 
 from medwarehouse.analysis import PriceChange, comparable, price_change
 from medwarehouse.config import Settings
+from medwarehouse.detect import Agreement, compare_with_labels
 
 INK, MUTED, GRID, SURFACE = "#191919", "#666666", "#e7e7e7", "#ffffff"
 LIGHT_BLUE, BLUE = "#84b9f3", "#257de0"
@@ -153,6 +154,22 @@ def _summary(change: PriceChange) -> str:
     )
 
 
+def _photo_section(agreement: Agreement, photos: int) -> str:
+    return f"""## Can object detection read the product photos?
+
+Not well enough. YOLOv8s scanned {photos} pharmacy photos. On the {agreement.photos} distinct
+images, its bottle detections were compared with labels made by eye (one annotator, no second
+check):
+
+- **Precision:** {agreement.precision:.0%}. When it reports a bottle, there almost always is one.
+- **Recall:** {agreement.recall:.0%}. It misses about half of the bottles and jars.
+
+The model was trained on everyday objects, so it has no class for a tin, a carton or a medicine,
+and it calls some packs a suitcase or a parking meter. The post text identifies the product better.
+Detections are stored for exploration and no other finding uses them. A useful model would need
+labelled product photos or text recognition on the packs."""
+
+
 def write(settings: Settings) -> Path:
     mpl.use("Agg")
     figures = settings.reports_dir / "figures"
@@ -163,6 +180,10 @@ def write(settings: Settings) -> Path:
         offers = query(connection, OFFERS)
         promoted = query(connection, PROMOTED)
         monthly = query(connection, MONTHLY)
+
+    detections = pd.read_csv(settings.detections_file)
+    agreement = compare_with_labels(detections, pd.read_csv(settings.photo_labels_file))
+    photos = detections[["channel_name", "msg_id"]].drop_duplicates()
 
     same_pack = comparable(prices)
     strict = price_change(same_pack)
@@ -211,6 +232,8 @@ Views are totals on the day of extraction, so older posts had longer to collect 
 has no subscriber counts. Median views therefore describe each channel and do not rank them.
 
 ![Posts per month in each channel](figures/channel_activity.png)
+
+{_photo_section(agreement, len(photos))}
 """,
         encoding="utf-8",
     )
