@@ -1,0 +1,36 @@
+# Credentials and login state. A Telegram .session file is equivalent to a password.
+*.session
+*.session-journal
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.televenv/
+dbt_venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Model weights and local pipeline output
+*.pt
+*.onnx
+data/landing/
+
+# Editors
+.vscode/
+.idea/
+.ipynb_checkpoints/
+.DS_Store
