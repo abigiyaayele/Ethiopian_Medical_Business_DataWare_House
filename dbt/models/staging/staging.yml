@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: stg_telegram__posts
+    description: Typed and trimmed posts, one row per post.
+    columns:
+      - name: post_key
+        data_tests: [unique, not_null]
+      - name: media_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [photo, document, web_page, poll, other, none]

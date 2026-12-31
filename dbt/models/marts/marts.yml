@@ -1,0 +1,103 @@
+version: 2
+
+models:
+  - name: dim_channel
+    description: One row per Telegram channel. Category comes from the `channels` seed.
+    columns:
+      - name: channel_id
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pharmacy, health_media, training]
+  - name: dim_date
+    description: One row per calendar day (Ethiopian local time, Gregorian calendar).
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: dim_product
+    description: One row per product named in a pharmacy post, plus an `unnamed` member.
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: product_name
+        data_tests: [not_null]
+  - name: fct_posts
+    description: One row per post.
+    columns:
+      - name: post_key
+        data_tests: [unique, not_null]
+      - name: channel_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_channel'), field: channel_id}
+      - name: posted_date
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: days_visible
+        data_tests:
+          - in_range:
+              arguments: {min_value: 0, max_value: 5000}
+  - name: fct_product_offers
+    description: One row per pharmacy post that states a single price, in Ethiopian birr.
+    columns:
+      - name: post_key
+        data_tests:
+          - unique
+          - relationships:
+              arguments: {to: ref('fct_posts'), field: post_key}
+      - name: product_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_key}
+      - name: price_etb
+        data_tests: [not_null]
+  - name: mart_channel_monthly
+    description: Posting volume and reach per channel and month.
+  - name: mart_product_price_change
+    description: >
+      Median price of each product offered in both comparison years. The reported estimate uses
+      only rows with states_pack_size and without has_conflicting_prices.
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: price_ratio
+        data_tests:
+          - in_range:
+              arguments: {min_value: 0.1, max_value: 10}
+              config: {severity: warn}
+
+unit_tests:
+  - name: compares_only_products_offered_in_both_years
+    model: mart_product_price_change
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {date_day: 2022-06-01, year: 2022}
+          - {date_day: 2022-06-02, year: 2022}
+          - {date_day: 2024-06-01, year: 2024}
+      - input: ref('dim_product')
+        rows:
+          - {product_key: a, product_name: OIL 2L}
+          - {product_key: b, product_name: OIL}
+          - {product_key: gone, product_name: Gone}
+      - input: ref('fct_product_offers')
+        rows:
+          # Posted three times in one day: must not outweigh the other day.
+          - {channel_id: 1, product_key: a, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: a, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: a, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: a, posted_date: 2022-06-02, price_etb: 200}
+          - {channel_id: 1, product_key: a, posted_date: 2024-06-01, price_etb: 300}
+          - {channel_id: 1, product_key: b, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: b, posted_date: 2022-06-01, price_etb: 300}
+          - {channel_id: 1, product_key: b, posted_date: 2024-06-01, price_etb: 400}
+          - {channel_id: 1, product_key: gone, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: unnamed, posted_date: 2022-06-01, price_etb: 100}
+          - {channel_id: 1, product_key: unnamed, posted_date: 2024-06-01, price_etb: 500}
+    expect:
+      rows:
+        - {product_key: a, states_pack_size: true, base_price_etb: 150, comparison_price_etb: 300, price_ratio: 2, base_offer_days: 2, has_conflicting_prices: false}
+        - {product_key: b, states_pack_size: false, base_price_etb: 200, comparison_price_etb: 400, price_ratio: 2, base_offer_days: 1, has_conflicting_prices: true}

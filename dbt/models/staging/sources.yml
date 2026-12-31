@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Validated posts, written by `medwarehouse load`.
+    tables:
+      - name: telegram_posts
+        description: One row per channel and message, from the latest extract that contains it.
+        columns:
+          - name: channel_id
+            data_tests: [not_null]
+          - name: posted_at
+            data_tests: [not_null]
