@@ -23,6 +23,7 @@ htmlcov/
 target/
 dbt_packages/
 logs/
+dbt/.user.yml
 
 # Model weights and local pipeline output
 *.pt
