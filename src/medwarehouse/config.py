@@ -29,6 +29,18 @@ class Settings(BaseSettings):
         return self.project_dir / "data" / "raw" / "posts"
 
     @property
+    def photos_dir(self) -> Path:
+        return self.project_dir / "data" / "raw" / "photos"
+
+    @property
+    def detections_file(self) -> Path:
+        return self.project_dir / "data" / "raw" / "photo_detections.csv"
+
+    @property
+    def photo_labels_file(self) -> Path:
+        return self.project_dir / "data" / "raw" / "photo_labels.csv"
+
+    @property
     def landing_dir(self) -> Path:
         return self.project_dir / "data" / "landing"
 

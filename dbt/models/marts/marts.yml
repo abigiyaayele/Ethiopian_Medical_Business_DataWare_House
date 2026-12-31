@@ -54,6 +54,16 @@ models:
               arguments: {to: ref('dim_product'), field: product_key}
       - name: price_etb
         data_tests: [not_null]
+  - name: fct_photo_detections
+    description: >
+      Object classes found in pharmacy photos. `none` means the photo was scanned and nothing was
+      found. Only the bottle class was checked against labels; see the findings report.
+    columns:
+      - name: post_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('fct_posts'), field: post_key}
   - name: mart_channel_monthly
     description: Posting volume and reach per channel and month.
   - name: mart_product_price_change
