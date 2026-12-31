@@ -1,8 +1,5 @@
 """End to end: the committed snapshot goes through the CLI into a fresh database."""
 
-import shutil
-
-import psycopg
 import pytest
 from typer.testing import CliRunner
 
@@ -10,17 +7,6 @@ from medwarehouse import cli
 from tests.conftest import PROJECT_DIR
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def warehouse(settings):
-    shutil.copytree(PROJECT_DIR / "data", settings.project_dir / "data")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli, "get_settings", lambda: settings)
-        result = CliRunner().invoke(cli.app, ["run"])
-    assert result.exit_code == 0, result.output
-    with psycopg.connect(**settings.connection_args()) as connection:
-        yield connection
 
 
 def rows(connection, sql):
@@ -53,18 +39,25 @@ def test_no_contact_details_are_stored(warehouse):
     ) == [(0,)]
 
 
-def test_report_and_figures_are_written(warehouse, settings):
-    text = (settings.reports_dir / "findings.md").read_text(encoding="utf-8")
+def test_report_and_figures_are_written(warehouse_settings):
+    text = (warehouse_settings.reports_dir / "findings.md").read_text(encoding="utf-8")
     assert "Lobelia Pharmacy and Cosmetics" in text
     for name in ("price_change.png", "channel_activity.png"):
         assert f"figures/{name}" in text
-        assert (settings.reports_dir / "figures" / name).stat().st_size > 10_000
+        assert (warehouse_settings.reports_dir / "figures" / name).stat().st_size > 10_000
 
 
-def test_committed_report_is_current(warehouse, settings):
+def test_committed_report_is_current(warehouse_settings):
     """The findings in the repository must be the ones this code produces."""
-    generated = (settings.reports_dir / "findings.md").read_text(encoding="utf-8")
+    generated = (warehouse_settings.reports_dir / "findings.md").read_text(encoding="utf-8")
     assert generated == (PROJECT_DIR / "reports/findings.md").read_text(encoding="utf-8")
+
+
+def test_detections_join_to_posts(warehouse):
+    """99 photos were scanned, and every one belongs to a loaded post."""
+    assert rows(warehouse, "select count(distinct post_key) from marts.fct_photo_detections") == [
+        (99,)
+    ]
 
 
 def test_load_without_files_fails_clearly(settings, tmp_path):
