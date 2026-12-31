@@ -1,0 +1,14 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: no-credentials
+        name: Telegram sessions and .env files must not be committed
+        language: fail
+        entry: These files hold credentials. Remove them from the commit.
+        files: '(\.session(-journal)?|(^|/)\.env)$'
